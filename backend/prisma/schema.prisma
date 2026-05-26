@@ -1,0 +1,152 @@
+// ============================================================
+// Prisma Schema — 3D Print SaaS Platform
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────
+
+enum Role {
+  USER
+  SELLER
+  DESIGNER
+}
+
+enum OrderStatus {
+  NEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum DesignerStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum DeliveryStatus {
+  WAITING
+  SENT_TO_ARTIST
+  ON_THE_WAY
+  DELIVERED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  PASSWORD_RESET
+}
+
+// ─── Models ──────────────────────────────────────────────────
+
+model User {
+  id             String   @id @default(cuid())
+  firstName      String
+  lastName       String
+  email          String   @unique
+  password       String
+  role           Role     @default(USER)
+  isActive       Boolean  @default(true)
+  deletedAt      DateTime?
+
+  refreshToken   String?
+  resetPasswordToken  String?
+  resetPasswordExpiry DateTime?
+
+  orders         Order[]
+  auditLogs      AuditLog[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model Order {
+  id             String         @id @default(cuid())
+  userId         String
+  user           User           @relation(fields: [userId], references: [id])
+
+  description    String
+  note           String?
+
+  orderStatus    OrderStatus    @default(NEW)
+  designerStatus DesignerStatus @default(PENDING)
+  deliveryStatus DeliveryStatus @default(WAITING)
+
+  images         OrderImage[]
+
+  rejectionReason String?
+
+  deletedAt      DateTime?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([orderStatus])
+  @@index([designerStatus])
+  @@map("orders")
+}
+
+model OrderImage {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  url       String
+  filename  String
+  size      Int
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@map("order_images")
+}
+
+model GalleryImage {
+  id        String   @id @default(cuid())
+  url       String
+  filename  String
+  title     String?
+  size      Int
+  isActive  Boolean  @default(true)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("gallery_images")
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  userId     String?
+  user       User?       @relation(fields: [userId], references: [id])
+  action     AuditAction
+  entity     String
+  entityId   String?
+  oldValues  Json?
+  newValues  Json?
+  ipAddress  String?
+  userAgent  String?
+
+  createdAt  DateTime    @default(now())
+
+  @@index([userId])
+  @@index([entity])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
